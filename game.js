@@ -8,6 +8,7 @@ const H = canvas.height;
 const scoreEl = document.getElementById("score");
 const livesEl = document.getElementById("lives");
 const statusEl = document.getElementById("status");
+const highEl = document.getElementById("high");
 
 const keys = {};
 window.addEventListener("keydown", (e) => {
@@ -21,18 +22,79 @@ window.addEventListener("keyup", (e) => {
   keys[e.key.toLowerCase()] = false;
 });
 
+// ---------- Sound (Web Audio, no asset files) ----------
+let audio = null;
+function act() {
+  if (!audio) audio = new AudioContext();
+  return audio;
+}
+
+function tone(freq, dur, type = "square", vol = 0.12, delay = 0) {
+  const a = act();
+  const start = a.currentTime + delay;
+  const osc = a.createOscillator();
+  const gain = a.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(vol, start);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+  osc.connect(gain);
+  gain.connect(a.destination);
+  osc.start(start);
+  osc.stop(start + dur);
+}
+
+function noise(dur, vol = 0.2) {
+  const a = act();
+  const buffer = a.createBuffer(1, Math.floor(dur * a.sampleRate), a.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource();
+  src.buffer = buffer;
+  const gain = a.createGain();
+  gain.gain.setValueAtTime(vol, a.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+  src.connect(gain);
+  gain.connect(a.destination);
+  src.start();
+}
+
+function shootSound() {
+  tone(700, 0.1, "square", 0.07);
+  tone(400, 0.12, "square", 0.05, 0.05);
+}
+
+function explodeSound(radius) {
+  const dur = radius >= 50 ? 0.5 : radius >= 25 ? 0.3 : 0.2;
+  noise(dur, radius >= 50 ? 0.22 : 0.16);
+}
+
+function shipExplodeSound() {
+  noise(0.8, 0.28);
+  tone(150, 0.4, "sawtooth", 0.12);
+}
+
+function gameOverSound() {
+  tone(220, 0.25, "triangle", 0.14);
+  tone(170, 0.25, "triangle", 0.14, 0.25);
+  tone(120, 0.4, "triangle", 0.14, 0.5);
+}
+
 // ---------- Game state ----------
 let ship, bullets, asteroids;
 let score = 0;
 let lives = 3;
 let gameOver = false;
 let lastShot = 0;
+let high = Number(localStorage.getItem("asteroids_high") || 0);
+let hyperspaceCooldown = 0;
 
 function resetGame() {
   score = 0;
   lives = 3;
   gameOver = false;
   statusEl.textContent = "";
+  hyperspaceCooldown = 0;
   ship = {
     x: W / 2,
     y: H / 2,
@@ -79,6 +141,7 @@ function spawnAsteroids(count, radius) {
 function destroyAsteroid(index) {
   const a = asteroids[index];
   asteroids.splice(index, 1);
+  explodeSound(a.radius);
   score += a.radius >= 50 ? 20 : a.radius >= 25 ? 50 : 100;
 
   if (a.radius >= 50) {
@@ -123,11 +186,18 @@ function shipAlive() {
 }
 
 function killShip() {
+  shipExplodeSound();
   lives--;
   updateHUD();
   if (lives <= 0) {
     gameOver = true;
+    gameOverSound();
     statusEl.textContent = "GAME OVER — press R to restart";
+    if (score > high) {
+      high = score;
+      localStorage.setItem("asteroids_high", String(high));
+      highEl.textContent = high;
+    }
   } else {
     ship.x = W / 2;
     ship.y = H / 2;
@@ -141,6 +211,7 @@ function killShip() {
 function updateHUD() {
   scoreEl.textContent = score;
   livesEl.textContent = lives;
+  highEl.textContent = high;
 }
 
 // ---------- Update ----------
@@ -169,6 +240,7 @@ function update(dt) {
     // shooting
     if (keys[" "] && performance.now() - lastShot > 250) {
       lastShot = performance.now();
+      shootSound();
       bullets.push({
         x: ship.x + Math.cos(ship.angle) * ship.radius,
         y: ship.y + Math.sin(ship.angle) * ship.radius,
@@ -177,6 +249,23 @@ function update(dt) {
         life: 1.2,
       });
     }
+
+    // hyperspace: teleport to a random spot, with a classic malfunction risk
+    if (keys["h"] && hyperspaceCooldown <= 0) {
+      hyperspaceCooldown = 2;
+      if (Math.random() < 0.15) {
+        statusEl.textContent = "Hyperspace malfunction!";
+        killShip();
+      } else {
+        tone(600, 0.3, "sawtooth", 0.1);
+        ship.x = Math.random() * W;
+        ship.y = Math.random() * H;
+        ship.vx = 0;
+        ship.vy = 0;
+        ship.invuln = 2;
+      }
+    }
+    if (hyperspaceCooldown > 0) hyperspaceCooldown -= dt;
 
     if (ship.invuln > 0) ship.invuln -= dt;
   }

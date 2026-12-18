@@ -13,6 +13,7 @@ Open `index.html` in any browser.
 | ← / → (or A / D) | Rotate ship |
 | ↑ / W | Thrust |
 | Space | Shoot |
+| H | Hyperspace (random teleport, 15% chance of malfunction) |
 | R | Restart |
 
 ## Features
@@ -21,3 +22,6 @@ Open `index.html` in any browser.
 - Asteroids that split into smaller pieces when shot
 - Scoring (20 / 50 / 100 points for large / medium / small)
 - 3 lives, invulnerability on respawn, new wave when the screen is cleared
+- Retro sound effects generated with the Web Audio API (no audio files)
+- High score persisted in `localStorage`
+- Hyperspace teleport with a classic 15% malfunction risk
