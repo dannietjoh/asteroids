@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Asteroids</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0b0b12;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #e8e8f0;
+    }
+    #hud {
+      display: flex;
+      gap: 24px;
+      padding: 10px 16px;
+      font-size: 14px;
+    }
+    canvas {
+      display: block;
+      background: #101018;
+      border: 1px solid #2b2b3a;
+    }
+    .help {
+      padding: 8px 16px;
+      font-size: 12px;
+      color: #8a8a9a;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <span>Score: <b id="score">0</b></span>
+    <span>Lives: <b id="lives">3</b></span>
+    <span id="status"></span>
+  </div>
+  <canvas id="game" width="800" height="600"></canvas>
+  <div class="help">Controls: ← → (or A/D) rotate · ↑ (or W) thrust · Space shoot · R restart</div>
+  <script src="game.js"></script>
+</body>
+</html>
